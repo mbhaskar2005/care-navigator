@@ -62,6 +62,12 @@ def check_hospital_profile(hid):
 
     return problems
 
+    # Check 6: anything the price EXCLUDES must be mentioned too.
+    for item in o.get("excludes", []):
+        key_phrase = item.split(" (")[0].lower()   # e.g. "stent"
+        if key_phrase not in low:
+            problems.append(f"missing exclusion for {name}: {item}")
+
 
 if __name__ == "__main__":
     hid = sys.argv[1]
