@@ -1,0 +1,51 @@
+# seed/policies.yaml
+# SYNTHETIC policies. Four documents will be generated from these.
+# One is deliberately superseded (old) so we can test that the app
+# prefers the current version.
+
+policies:
+  - id: payment_refund_v2
+    title: Payment and Refund Policy
+    version: 2
+    effective_date: 2026-07-01
+    status: current
+    facts:
+      advance_percent: 30                 # of the quoted price, before travel
+      balance_due: Before discharge
+      accepted_modes: [bank transfer, card]
+      excess_refund_working_days: 10      # refund of any overpayment
+
+  - id: payment_refund_v1
+    title: Payment and Refund Policy (old version)
+    version: 1
+    effective_date: 2025-01-01
+    status: superseded
+    superseded_by: payment_refund_v2
+    facts:
+      advance_percent: 50
+      balance_due: Before the procedure
+      accepted_modes: [bank transfer]
+      excess_refund_working_days: 30
+
+  - id: cancellation
+    title: Cancellation Policy
+    version: 1
+    effective_date: 2026-07-01
+    status: current
+    facts:
+      full_refund_days_before: 14         # 14 or more days before travel
+      half_refund_days_before: 7          # 7 to 13 days before travel
+      half_refund_percent: 50
+      no_refund_below_days: 7             # fewer than 7 days: no refund
+      emergency_exception: Full refund of the advance with a doctor's letter
+
+  - id: records_privacy
+    title: Medical Records Privacy and Consent Policy
+    version: 1
+    effective_date: 2026-07-01
+    status: current
+    facts:
+      written_consent_required: true      # before records go to a hospital
+      identifiers_masked_before_ai: true
+      retention_years: 5
+      deletion_request_days: 30

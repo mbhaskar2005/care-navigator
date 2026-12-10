@@ -1,0 +1,102 @@
+# seed/hospital_procedures.yaml
+# SYNTHETIC data. Prices are INR ranges, rounded to the nearest 5,000.
+# Base range x city factor (Hyderabad 0.95, Chennai 1.00, Delhi NCR 1.10).
+
+# Reusable "what is included" lists. &name defines a label, *name reuses it
+# (same YAML anchor idea you know from CI pipelines).
+inclusion_sets:
+  ortho_std: &ortho_std
+    - Surgeon and anaesthesia fees
+    - Standard implant
+    - Hospital stay in a private room
+    - Physiotherapy during the stay
+    - One follow-up consultation
+  cardio_std: &cardio_std
+    - Surgeon and anaesthesia fees
+    - Standard implant or device
+    - ICU and ward stay
+    - Pre-operative tests
+    - One follow-up consultation
+  onc_std: &onc_std
+    - Surgeon or treatment team fees
+    - Pathology and imaging for the procedure
+    - Hospital stay or day-care visits as applicable
+    - One follow-up consultation
+
+# Procedures a hospital does NOT list are simply absent (these are our traps).
+hospital_procedures:
+
+  # Alder Health (Hyderabad). NOT offered: spinal_fusion
+  - hospital: alder
+    offers:
+      - {procedure: knee_replacement,  min_inr: 265000, max_inr: 400000, includes: *ortho_std}
+      - {procedure: hip_replacement,   min_inr: 285000, max_inr: 430000, includes: *ortho_std}
+      - {procedure: cabg,              min_inr: 430000, max_inr: 665000, includes: *cardio_std}
+      - {procedure: angioplasty_stent, min_inr: 190000, max_inr: 335000, includes: *cardio_std}
+      - {procedure: valve_replacement, min_inr: 620000, max_inr: 950000, includes: *cardio_std}
+
+  # Kestrel Medical (Hyderabad). Offers all 6 of its procedures.
+  - hospital: kestrel
+    offers:
+      - {procedure: cabg,                  min_inr: 430000, max_inr: 665000, includes: *cardio_std}
+      - procedure: angioplasty_stent       # exception: stent is NOT in the price
+        min_inr: 190000
+        max_inr: 335000
+        includes:
+          - Surgeon and anaesthesia fees
+          - ICU and ward stay
+          - Pre-operative tests
+          - One follow-up consultation
+        excludes:
+          - Stent (billed separately at actuals)
+      - {procedure: valve_replacement,     min_inr: 620000, max_inr: 950000, includes: *cardio_std}
+      - {procedure: breast_cancer_surgery, min_inr: 380000, max_inr: 620000, includes: *onc_std}
+      - {procedure: prostate_cancer_surgery, min_inr: 335000, max_inr: 525000, includes: *onc_std}
+      - {procedure: radiation_course,      min_inr: 190000, max_inr: 335000, includes: *onc_std}
+
+  # Bluegum Hospital (Chennai). NOT offered: radiation_course
+  - hospital: bluegum
+    offers:
+      - {procedure: knee_replacement,  min_inr: 280000, max_inr: 420000, includes: *ortho_std}
+      - {procedure: hip_replacement,   min_inr: 300000, max_inr: 450000, includes: *ortho_std}
+      - procedure: spinal_fusion         # exception: implants NOT in the price
+        min_inr: 450000
+        max_inr: 700000
+        includes:
+          - Surgeon and anaesthesia fees
+          - Hospital stay in a private room
+          - Physiotherapy during the stay
+          - One follow-up consultation
+        excludes:
+          - Spinal implants (billed separately at actuals)
+      - {procedure: breast_cancer_surgery,   min_inr: 400000, max_inr: 650000, includes: *onc_std}
+      - {procedure: prostate_cancer_surgery, min_inr: 350000, max_inr: 550000, includes: *onc_std}
+
+  
+  # Tamarind Institute (Chennai). NOT offered: valve_replacement
+  - hospital: tamarind
+    offers:
+      - {procedure: cabg,              min_inr: 450000, max_inr: 700000, includes: *cardio_std}
+      - {procedure: angioplasty_stent, min_inr: 200000, max_inr: 350000, includes: *cardio_std}
+      - {procedure: knee_replacement,  min_inr: 280000, max_inr: 420000, includes: *ortho_std}
+      - {procedure: hip_replacement,   min_inr: 300000, max_inr: 450000, includes: *ortho_std}
+      - {procedure: spinal_fusion,     min_inr: 450000, max_inr: 700000, includes: *ortho_std}
+
+  # Saffron Care (Delhi NCR). NOT offered: hip_replacement
+  - hospital: saffron
+    offers:
+      - {procedure: breast_cancer_surgery,   min_inr: 440000, max_inr: 715000, includes: *onc_std}
+      - {procedure: prostate_cancer_surgery, min_inr: 385000, max_inr: 605000, includes: *onc_std}
+      - {procedure: radiation_course,        min_inr: 220000, max_inr: 385000, includes: *onc_std}
+      - {procedure: knee_replacement,        min_inr: 310000, max_inr: 460000, includes: *ortho_std}
+      - {procedure: spinal_fusion,           min_inr: 495000, max_inr: 770000, includes: *ortho_std}
+
+  # Orchid Heart Centre (Delhi NCR). Offers all 6 of its procedures.
+  - hospital: orchid
+    offers:
+      - {procedure: cabg,                    min_inr: 495000, max_inr: 770000,  includes: *cardio_std}
+      - {procedure: angioplasty_stent,       min_inr: 220000, max_inr: 385000,  includes: *cardio_std}
+      - {procedure: valve_replacement,       min_inr: 715000, max_inr: 1100000, includes: *cardio_std}
+      - {procedure: breast_cancer_surgery,   min_inr: 440000, max_inr: 715000,  includes: *onc_std}
+      - {procedure: prostate_cancer_surgery, min_inr: 385000, max_inr: 605000,  includes: *onc_std}
+      - {procedure: radiation_course,        min_inr: 220000, max_inr: 385000,  includes: *onc_std}

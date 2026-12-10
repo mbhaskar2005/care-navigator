@@ -1,0 +1,38 @@
+# seed/fx_and_travel.yaml
+# ALL SYNTHETIC. The rate is not a market rate, and the visa pass below
+# does not exist. Never treat any of this as real travel advice.
+
+fx:
+  from_currency: INR
+  to_currency: AED
+  inr_per_aed: 24.00          # 1 AED = 24 INR (fixed, so tests are repeatable)
+  effective_date: 2026-12-01
+
+uae_travel:
+  visa:
+    name: Synthetic Medical Travel Pass (SMTP)
+    processing_working_days: 7
+    fee_inr: 4000
+    validity_days: 60
+    extension: One extension of 30 days, requested before the pass expires
+    attendants_allowed: 1     # one companion may travel with the patient
+
+  required_documents:
+    - Passport valid for at least 6 months
+    - Hospital invitation letter
+    - Medical report summary in English
+    - Confirmed return ticket
+    - Two passport-size photographs
+
+  flights:
+    typical_flight_hours: [3.5, 4.5]    # UAE to the Indian city
+    fit_to_fly_rule: >
+      The patient may fly home only after the procedure's recovery_days
+      have passed AND the hospital has issued a fit-to-fly letter.
+
+  recovery_stay:
+    note: Serviced apartment near the hospital. NOT included in the procedure price.
+    apartment_inr_per_night:        # per city, for the cost tool
+      Hyderabad: 3500
+      Chennai: 4000
+      Delhi NCR: 5500

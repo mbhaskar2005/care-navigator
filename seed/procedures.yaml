@@ -1,0 +1,62 @@
+# seed/procedures.yaml
+# SYNTHETIC data. Stay lengths are illustrative, not medical guidance.
+# hospital_days: days admitted. recovery_days: extra days the patient
+# stays in the city after discharge before travelling home.
+
+procedures:
+  # --- Orthopedics ---
+  - id: knee_replacement
+    name: Total knee replacement
+    specialty: orthopedics
+    hospital_days: 5
+    recovery_days: 10
+
+  - id: hip_replacement
+    name: Total hip replacement
+    specialty: orthopedics
+    hospital_days: 5
+    recovery_days: 10
+
+  - id: spinal_fusion
+    name: Spinal fusion
+    specialty: orthopedics
+    hospital_days: 7
+    recovery_days: 14
+
+  # --- Cardiology ---
+  - id: cabg
+    name: Coronary artery bypass grafting (CABG)
+    specialty: cardiology
+    hospital_days: 8
+    recovery_days: 14
+
+  - id: angioplasty_stent
+    name: Angioplasty with stent
+    specialty: cardiology
+    hospital_days: 3
+    recovery_days: 5
+
+  - id: valve_replacement
+    name: Heart valve replacement
+    specialty: cardiology
+    hospital_days: 9
+    recovery_days: 14
+
+  # --- Oncology ---
+  - id: breast_cancer_surgery
+    name: Breast cancer surgery with chemotherapy
+    specialty: oncology
+    hospital_days: 5
+    recovery_days: 21
+
+  - id: prostate_cancer_surgery
+    name: Prostate cancer surgery
+    specialty: oncology
+    hospital_days: 4
+    recovery_days: 10
+
+  - id: radiation_course
+    name: Radiation therapy course
+    specialty: oncology
+    hospital_days: 0          # outpatient, no admission
+    recovery_days: 35         # the course itself keeps the patient in the city

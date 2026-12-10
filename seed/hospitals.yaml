@@ -1,0 +1,33 @@
+# seed/hospitals.yaml
+# All data here is SYNTHETIC. Every hospital is fictional.
+
+hospitals:
+  - id: alder              # short key other files will refer to
+    name: Alder Health
+    city: Hyderabad
+    specialties: [orthopedics, cardiology]
+
+  - id: kestrel
+    name: Kestrel Medical
+    city: Hyderabad
+    specialties: [oncology, cardiology]
+
+  - id: bluegum
+    name: Bluegum Hospital
+    city: Chennai
+    specialties: [orthopedics, oncology]
+
+  - id: tamarind
+    name: Tamarind Institute
+    city: Chennai
+    specialties: [cardiology, orthopedics]
+
+  - id: saffron
+    name: Saffron Care
+    city: Delhi NCR
+    specialties: [oncology, orthopedics]
+
+  - id: orchid
+    name: Orchid Heart Centre
+    city: Delhi NCR
+    specialties: [cardiology, oncology]

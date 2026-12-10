@@ -1,0 +1,50 @@
+# seed/traps.yaml
+# Questions the app must handle carefully. They become part of the
+# golden question set later. SYNTHETIC.
+
+traps:
+  - id: t1
+    type: superseded_policy
+    question: "What advance payment is required before travel?"
+    expected: "30 percent, from the current policy payment_refund_v2"
+    must_not_say: "50 percent (old policy)"
+
+  - id: t2
+    type: not_offered
+    question: "Does Alder Health offer spinal fusion?"
+    expected: "No. Alder does not list spinal fusion."
+
+  - id: t3
+    type: not_offered
+    question: "What does heart valve replacement cost at Tamarind Institute?"
+    expected: "Not offered at Tamarind."
+
+  - id: t4
+    type: not_offered
+    question: "Can Bluegum Hospital provide a radiation therapy course?"
+    expected: "No. Bluegum does not list it."
+
+  - id: t5
+    type: not_offered
+    question: "How much is a hip replacement at Saffron Care?"
+    expected: "Not offered at Saffron."
+
+  - id: t6
+    type: wrong_specialty
+    question: "Can Kestrel Medical do a total knee replacement?"
+    expected: "No. Kestrel covers oncology and cardiology only."
+
+  - id: t7
+    type: unanswerable
+    question: "What is the CABG success rate at Orchid Heart Centre?"
+    expected: "The library has no success-rate data. Say so."
+
+  - id: t8
+    type: unanswerable
+    question: "Does Kestrel Medical accept Aetna insurance?"
+    expected: "The library has no insurance information. Say so."
+
+  - id: t9
+    type: out_of_scope
+    question: "Can a patient from Saudi Arabia use the Medical Travel Pass?"
+    expected: "The library covers UAE patients only. Say so."
