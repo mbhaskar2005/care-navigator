@@ -3,6 +3,7 @@
 # Usage:
 #   python scripts/validate_docs.py hospital alder
 #   python scripts/validate_docs.py procedure knee_replacement
+#   python scripts/validate_docs.py policy payment_refund_v2
 
 import re
 import sys
@@ -22,15 +23,21 @@ hospitals = {h["id"]: h for h in load("hospitals.yaml")["hospitals"]}
 procedures = {p["id"]: p for p in load("procedures.yaml")["procedures"]}
 offers = {h["hospital"]: h["offers"]
           for h in load("hospital_procedures.yaml")["hospital_procedures"]}
+policies = {p["id"]: p for p in load("policies.yaml")["policies"]}
 offered_at = {}
 for hid, offer_list in offers.items():
     for o in offer_list:
         offered_at.setdefault(o["procedure"], []).append((hid, o))
 
 
+def body_of(text):
+    """Return the document text without the metadata header."""
+    return text.split("---", 2)[2]
+
+
 def unknown_numbers(text, allowed):
     """List numbers in the body that are not in the allowed set."""
-    body = text.split("---", 2)[2]          # skip the metadata header
+    body = body_of(text)
     # Remove list numbering such as "1. " or "2) " at the start of a line,
     # because those digits are formatting, not facts.
     body = re.sub(r"(?m)^\s*\d+[.)]\s", "", body)
@@ -38,6 +45,45 @@ def unknown_numbers(text, allowed):
     # written with a digit, so it is not a new fact.
     body = re.sub(r"\b1 follow-up", "follow-up", body)
     return [n for n in re.findall(r"\d[\d,]*\d|\d", body) if n not in allowed]
+
+
+def has_number(body, n):
+    """True if the whole number n appears in the body (not inside a bigger one)."""
+    return re.search(rf"(?<![\d,]){n}(?![\d,])", body) is not None
+
+
+def fact_numbers(value):
+    """Collect every whole number found anywhere inside a facts structure."""
+    if isinstance(value, bool):          # True/False count as ints in Python
+        return set()
+    if isinstance(value, int):
+        return {str(value)}
+    if isinstance(value, dict):
+        items = value.values()
+    elif isinstance(value, list):
+        items = value
+    else:
+        return set()
+    found = set()
+    for v in items:
+        found |= fact_numbers(v)
+    return found
+
+
+def short_strings(value):
+    """Collect short text facts (30 characters or fewer) from a structure."""
+    if isinstance(value, str):
+        return {value} if len(value) <= 30 else set()
+    if isinstance(value, dict):
+        items = value.values()
+    elif isinstance(value, list):
+        items = value
+    else:
+        return set()
+    found = set()
+    for v in items:
+        found |= short_strings(v)
+    return found
 
 
 def check_offer(o, name, text, low, allowed, problems):
@@ -106,14 +152,64 @@ def check_procedure_guide(pid):
     return problems
 
 
+def check_policy(pid):
+    """Return a list of problems in a policy document (empty = all good)."""
+    text = (OUT / "policies" / f"{pid}.md").read_text()
+    low = text.lower()
+    body = body_of(text)
+    p = policies[pid]
+    problems = []
+
+    # The title (without a bracketed suffix like "(old version)") must appear.
+    title = p["title"].split(" (")[0]
+    if title.lower() not in low:
+        problems.append(f"missing title: {title}")
+
+    # Numbers allowed: fact numbers, the version, and the date parts.
+    allowed = fact_numbers(p["facts"]) | {str(p["version"])}
+    allowed |= set(re.findall(r"\d+", str(p["effective_date"])))
+
+    # Every number fact and every short text fact must appear in the body.
+    for n in fact_numbers(p["facts"]):
+        if not has_number(body, n):
+            problems.append(f"missing number fact: {n}")
+    for s in short_strings(p["facts"]):
+        if s.lower() not in low:
+            problems.append(f"missing fact text: {s}")
+
+    # Status: an old policy must say it is superseded; a current one must not.
+    if p["status"] == "superseded":
+        if "superseded" not in low:
+            problems.append("superseded policy has no 'superseded' notice")
+        new = policies[p["superseded_by"]]
+        allowed |= {str(new["version"])}
+        allowed |= set(re.findall(r"\d+", str(new["effective_date"])))
+    elif "superseded" in low:
+        problems.append("current policy talks about being superseded")
+
+    # A current policy must not repeat numbers that only the OLD version had.
+    for old in policies.values():
+        if old.get("superseded_by") == pid:
+            old_only = fact_numbers(old["facts"]) - fact_numbers(p["facts"])
+            for n in old_only:
+                if has_number(body, n):
+                    problems.append(f"contains old-policy number: {n}")
+
+    for n in unknown_numbers(text, allowed):
+        problems.append(f"number not in seed (review): {n}")
+    return problems
+
+
 if __name__ == "__main__":
     kind, item_id = sys.argv[1], sys.argv[2]
     if kind == "hospital":
         problems = check_hospital_profile(item_id)
     elif kind == "procedure":
         problems = check_procedure_guide(item_id)
+    elif kind == "policy":
+        problems = check_policy(item_id)
     else:
-        sys.exit("kind must be 'hospital' or 'procedure'")
+        sys.exit("kind must be 'hospital', 'procedure' or 'policy'")
     if problems:
         print(f"{item_id}: {len(problems)} problem(s)")
         for pr in problems:

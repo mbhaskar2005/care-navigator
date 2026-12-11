@@ -3,6 +3,7 @@
 # Usage:
 #   python scripts/generate_docs.py hospital alder
 #   python scripts/generate_docs.py procedure knee_replacement
+#   python scripts/generate_docs.py policy payment_refund_v2
 
 import sys
 import pathlib
@@ -25,6 +26,7 @@ hospitals = {h["id"]: h for h in load("hospitals.yaml")["hospitals"]}
 procedures = {p["id"]: p for p in load("procedures.yaml")["procedures"]}
 offers = {h["hospital"]: h["offers"]
           for h in load("hospital_procedures.yaml")["hospital_procedures"]}
+policies = {p["id"]: p for p in load("policies.yaml")["policies"]}
 
 # Reverse index: for each procedure, which hospitals offer it (and the offer).
 offered_at = {}
@@ -67,6 +69,21 @@ def procedure_facts(procedure_id):
             "offered_at": where}
 
 
+def policy_facts(policy_id):
+    """Collect every fact the model may use for one policy document."""
+    p = policies[policy_id]
+    facts = {"title": p["title"], "version": p["version"],
+             "effective_date": str(p["effective_date"]),
+             "status": p["status"], "policy_terms": p["facts"]}
+    # An old policy must point to the policy that replaced it.
+    if "superseded_by" in p:
+        new = policies[p["superseded_by"]]
+        facts["superseded_by"] = {"title": new["title"],
+                                  "version": new["version"],
+                                  "effective_date": str(new["effective_date"])}
+    return facts
+
+
 # The rules differ per kind of document.
 HOSPITAL_RULES = (
     "Write a hospital profile in Markdown for an internal knowledge base.\n"
@@ -92,6 +109,22 @@ PROCEDURE_RULES = (
     "- If hospital_days is 0, say it is outpatient with no admission.\n"
     "- If a price excludes something, say so clearly beside that hospital.\n"
     "- Start with a '# ' title, then short sections. 300 to 400 words.\n\n"
+)
+POLICY_RULES = (
+    "Write a policy document in Markdown for medical-tourism coordinators.\n"
+    "RULES:\n"
+    "- Use ONLY the facts below. Invent nothing: no legal references, "
+    "contacts, fees, deadlines or exceptions that are not given.\n"
+    "- Write every number as digits, for example '30 percent' or "
+    "'10 working days'.\n"
+    "- Near the top, state the version and the effective date exactly as "
+    "given (for example 2026-07-01).\n"
+    "- Turn true/false facts into plain sentences.\n"
+    "- If status is 'superseded', begin with a clear notice that this "
+    "version has been replaced by the policy named in superseded_by "
+    "(give its title, version and effective date), and that coordinators "
+    "must use the newer one.\n"
+    "- Start with a '# ' title, then short sections. 200 to 300 words.\n\n"
 )
 
 
@@ -123,13 +156,24 @@ def main(kind, item_id):
                 "procedure": item_id, "country": None}
         path = OUT / "procedures" / f"{item_id}.md"
         footer = "_Synthetic document: fictional data, for training use only._"
+    elif kind == "policy":
+        p = policies[item_id]
+        facts, rules = policy_facts(item_id), POLICY_RULES
+        # Version, date and status come straight from the seed.
+        meta = {"doc_type": "policy", "hospital": None, "procedure": None,
+                "country": None, "version": p["version"],
+                "effective_date": str(p["effective_date"]),
+                "status": p["status"]}
+        path = OUT / "policies" / f"{item_id}.md"
+        footer = "_Synthetic document: fictional policy, for training use only._"
     else:
-        sys.exit("kind must be 'hospital' or 'procedure'")
+        sys.exit("kind must be 'hospital', 'procedure' or 'policy'")
 
     body = write_body(rules, facts)
-    # Common metadata is written by OUR code, never by the model.
-    meta.update({"version": 1, "effective_date": "2026-07-01",
-                 "status": "current"})
+    # Default metadata for kinds that do not carry their own version info.
+    if "version" not in meta:
+        meta.update({"version": 1, "effective_date": "2026-07-01",
+                     "status": "current"})
     text = "---\n" + yaml.safe_dump(meta, sort_keys=False) + "---\n\n" \
            + body.strip() + "\n\n" + footer + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)   # create folder if missing
@@ -138,4 +182,4 @@ def main(kind, item_id):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])   # e.g. procedure knee_replacement
+    main(sys.argv[1], sys.argv[2])   # e.g. policy payment_refund_v2
