@@ -27,6 +27,18 @@ procedures = {p["id"]: p for p in load("procedures.yaml")["procedures"]}
 offers = {h["hospital"]: h["offers"]
           for h in load("hospital_procedures.yaml")["hospital_procedures"]}
 policies = {p["id"]: p for p in load("policies.yaml")["policies"]}
+# UAE travel facts. (The FX rate is used by the currency tool, not by documents.)
+travel = load("fx_and_travel.yaml")["uae_travel"]
+
+# The four travel documents: id -> (title, facts to give the model).
+TRAVEL_DOCS = {
+    "uae_visa": ("UAE Patients: Medical Travel Pass", travel["visa"]),
+    "uae_documents": ("UAE Patients: Required Documents",
+                      {"required_documents": travel["required_documents"]}),
+    "uae_flights": ("UAE Patients: Flights and Fit-to-Fly", travel["flights"]),
+    "uae_recovery_stay": ("UAE Patients: Recovery Stay in India",
+                          travel["recovery_stay"]),
+}
 
 # Reverse index: for each procedure, which hospitals offer it (and the offer).
 offered_at = {}
@@ -126,6 +138,26 @@ POLICY_RULES = (
     "must use the newer one.\n"
     "- Start with a '# ' title, then short sections. 200 to 300 words.\n\n"
 )
+TRAVEL_RULES = (
+    "Write a travel guide in Markdown for medical-tourism coordinators "
+    "helping patients from the UAE.\n"
+    "RULES:\n"
+    "- Use ONLY the facts below. Invent nothing: no real visa names, fees, "
+    "airlines, embassies, websites or deadlines.\n"
+    "- This is a fictional scheme. Cover only UAE patients and never mention "
+    "any other country.\n"
+    "- Write every number as digits. Write amounts like 'INR 4,000' and "
+    "'INR 3,500 per night'. Write flight hours like '3.5 to 4.5 hours'.\n"
+    "- Copy the pass name and every list item exactly as given.\n"
+    "- Do not state a version or an effective date.\n"
+        "- Do not add examples, sample stays, calculations or totals. Give only "
+    "the per-night amounts as listed.\n"
+    "- If the facts say something is NOT included in a price, write the "
+    "words 'not included'.\n"
+    "- Use the phrase 'fit-to-fly letter' where the facts mention it.\n"
+    "- Start with a '# ' title (use document_title), then short sections. "
+    "200 to 300 words.\n\n"
+)
 
 
 def write_body(rules, facts):
@@ -166,8 +198,17 @@ def main(kind, item_id):
                 "status": p["status"]}
         path = OUT / "policies" / f"{item_id}.md"
         footer = "_Synthetic document: fictional policy, for training use only._"
+    elif kind == "travel":
+        title, details = TRAVEL_DOCS[item_id]
+        facts = {"document_title": title, "country": "UAE", "details": details}
+        rules = TRAVEL_RULES
+        # country is set, so RAG can later filter documents by country.
+        meta = {"doc_type": "travel_guide", "hospital": None,
+                "procedure": None, "country": "UAE"}
+        path = OUT / "travel" / f"{item_id}.md"
+        footer = "_Synthetic document: fictional travel scheme, for training use only._"
     else:
-        sys.exit("kind must be 'hospital', 'procedure' or 'policy'")
+        sys.exit("kind must be 'hospital', 'procedure', 'policy' or 'travel'")
 
     body = write_body(rules, facts)
     # Default metadata for kinds that do not carry their own version info.

@@ -4,6 +4,7 @@
 #   python scripts/validate_docs.py hospital alder
 #   python scripts/validate_docs.py procedure knee_replacement
 #   python scripts/validate_docs.py policy payment_refund_v2
+#   python scripts/validate_docs.py travel uae_visa
 
 import re
 import sys
@@ -24,6 +25,21 @@ procedures = {p["id"]: p for p in load("procedures.yaml")["procedures"]}
 offers = {h["hospital"]: h["offers"]
           for h in load("hospital_procedures.yaml")["hospital_procedures"]}
 policies = {p["id"]: p for p in load("policies.yaml")["policies"]}
+
+# Same travel facts as in generate_docs.py.
+travel = load("fx_and_travel.yaml")["uae_travel"]
+TRAVEL_DOCS = {
+    "uae_visa": ("UAE Patients: Medical Travel Pass", travel["visa"]),
+    "uae_documents": ("UAE Patients: Required Documents",
+                      {"required_documents": travel["required_documents"]}),
+    "uae_flights": ("UAE Patients: Flights and Fit-to-Fly", travel["flights"]),
+    "uae_recovery_stay": ("UAE Patients: Recovery Stay in India",
+                          travel["recovery_stay"]),
+}
+# The library covers UAE patients only, so no other country may appear.
+OTHER_COUNTRIES = ["saudi", "qatar", "kuwait", "oman", "bahrain"]
+
+# Reverse index: for each procedure, which hospitals offer it (and the offer).
 offered_at = {}
 for hid, offer_list in offers.items():
     for o in offer_list:
@@ -49,15 +65,19 @@ def unknown_numbers(text, allowed):
 
 def has_number(body, n):
     """True if the whole number n appears in the body (not inside a bigger one)."""
-    return re.search(rf"(?<![\d,]){n}(?![\d,])", body) is not None
+    return re.search(rf"(?<![\d,]){re.escape(n)}(?![\d,])", body) is not None
 
 
 def fact_numbers(value):
-    """Collect every whole number found anywhere inside a facts structure."""
+    """Collect every number found anywhere inside a facts structure."""
     if isinstance(value, bool):          # True/False count as ints in Python
         return set()
     if isinstance(value, int):
-        return {str(value)}
+        return {f"{value:,}"}            # 4000 becomes "4,000"
+    if isinstance(value, float):         # 3.5 becomes "3.5" plus "3" and "5"
+        return {str(value)} | set(str(value).split("."))
+    if isinstance(value, str):           # digits inside text, e.g. "30 days"
+        return set(re.findall(r"\d+", value))
     if isinstance(value, dict):
         items = value.values()
     elif isinstance(value, list):
@@ -70,10 +90,10 @@ def fact_numbers(value):
     return found
 
 
-def short_strings(value):
-    """Collect short text facts (30 characters or fewer) from a structure."""
+def short_strings(value, limit=30):
+    """Collect short text facts (up to `limit` characters) from a structure."""
     if isinstance(value, str):
-        return {value} if len(value) <= 30 else set()
+        return {value} if len(value) <= limit else set()
     if isinstance(value, dict):
         items = value.values()
     elif isinstance(value, list):
@@ -82,7 +102,7 @@ def short_strings(value):
         return set()
     found = set()
     for v in items:
-        found |= short_strings(v)
+        found |= short_strings(v, limit)
     return found
 
 
@@ -200,6 +220,47 @@ def check_policy(pid):
     return problems
 
 
+def check_travel_doc(did):
+    """Return a list of problems in a travel document (empty = all good)."""
+    text = (OUT / "travel" / f"{did}.md").read_text()
+    low = text.lower()
+    body = body_of(text)
+    title, facts = TRAVEL_DOCS[did]
+    problems = []
+
+    # The document must be about the UAE and no other country.
+    if "uae" not in low:
+        problems.append("does not mention the UAE")
+    for country in OTHER_COUNTRIES:
+        if country in low:
+            problems.append(f"mentions out-of-scope country: {country}")
+
+    # Every number fact and every short text fact must appear.
+    for n in fact_numbers(facts):
+        if not has_number(body, n):
+            problems.append(f"missing number fact: {n}")
+    for s in short_strings(facts, limit=40):
+        if s.lower() not in low:
+            problems.append(f"missing fact text: {s}")
+
+    # Document-specific checks.
+    if did == "uae_flights" and "fit-to-fly" not in low:
+        problems.append("missing the fit-to-fly rule")
+    if did == "uae_recovery_stay":
+        if "not included" not in low:
+            problems.append("must say apartment cost is 'not included'")
+        # Each city's price must appear close after the city name.
+        for city, price in facts["apartment_inr_per_night"].items():
+            p = f"{price:,}"
+            pattern = rf"{re.escape(city)}.{{0,60}}{re.escape(p)}"
+            if not re.search(pattern, body, re.I | re.S):
+                problems.append(f"{city} is not paired with INR {p}")
+
+    for n in unknown_numbers(text, fact_numbers(facts)):
+        problems.append(f"number not in seed (review): {n}")
+    return problems
+
+
 if __name__ == "__main__":
     kind, item_id = sys.argv[1], sys.argv[2]
     if kind == "hospital":
@@ -208,8 +269,10 @@ if __name__ == "__main__":
         problems = check_procedure_guide(item_id)
     elif kind == "policy":
         problems = check_policy(item_id)
+    elif kind == "travel":
+        problems = check_travel_doc(item_id)
     else:
-        sys.exit("kind must be 'hospital', 'procedure' or 'policy'")
+        sys.exit("kind must be 'hospital', 'procedure', 'policy' or 'travel'")
     if problems:
         print(f"{item_id}: {len(problems)} problem(s)")
         for pr in problems:
